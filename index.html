@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thai Emotion AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0a0a0f;
+    --surface:  #111118;
+    --border:   #1e1e2e;
+    --text:     #e8e8f0;
+    --muted:    #5a5a7a;
+    --anger:    #ff4d6d;
+    --fear:     #9b5de5;
+    --joy:      #f9c74f;
+    --neutral:  #4cc9f0;
+    --sad:      #4361ee;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sarabun', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 80px;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid background ─────────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; width: 100%; max-width: 720px; }
+
+  /* ── Header ──────────────────────────────────────────────── */
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+    animation: fadeDown .6s ease both;
+  }
+
+  .logo-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .logo-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--joy);
+    box-shadow: 0 0 12px var(--joy);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  h1 span { color: var(--joy); }
+
+  .subtitle {
+    font-size: .9rem;
+    color: var(--muted);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  /* ── Input card ──────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 24px;
+    animation: fadeUp .5s ease .1s both;
+  }
+
+  .input-label {
+    font-size: .75rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  textarea {
+    width: 100%;
+    background: #0d0d14;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Sarabun', sans-serif;
+    font-size: 1.05rem;
+    line-height: 1.7;
+    padding: 16px;
+    resize: vertical;
+    min-height: 120px;
+    transition: border-color .2s;
+    outline: none;
+  }
+
+  textarea:focus { border-color: var(--joy); }
+  textarea::placeholder { color: var(--muted); }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  button {
+    font-family: 'Space Mono', monospace;
+    font-size: .82rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    padding: 12px 24px;
+    transition: transform .15s, opacity .15s;
+  }
+
+  button:active { transform: scale(.97); }
+
+  .btn-primary {
+    background: var(--joy);
+    color: #0a0a0f;
+    flex: 1;
+  }
+
+  .btn-primary:hover { opacity: .88; }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+
+  .btn-clear {
+    background: var(--border);
+    color: var(--muted);
+    padding: 12px 16px;
+  }
+
+  .btn-clear:hover { color: var(--text); }
+
+  /* ── Result card ─────────────────────────────────────────── */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    display: none;
+    animation: fadeUp .4s ease both;
+  }
+
+  .result-card.visible { display: block; }
+
+  .emotion-display {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 28px;
+  }
+
+  .emotion-icon {
+    font-size: 3.2rem;
+    line-height: 1;
+    filter: drop-shadow(0 0 16px currentColor);
+    transition: all .4s ease;
+  }
+
+  .emotion-name {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(1.6rem, 5vw, 2.4rem);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    transition: color .4s;
+  }
+
+  .confidence-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: .75rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ── Bars ────────────────────────────────────────────────── */
+  .bars-label {
+    font-size: .72rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .bar-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: .72rem;
+    width: 52px;
+    text-align: right;
+    color: var(--muted);
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .bar-track {
+    flex: 1;
+    background: #1a1a26;
+    border-radius: 4px;
+    height: 8px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    width: 0%;
+    transition: width .6s cubic-bezier(.4,0,.2,1);
+  }
+
+  .bar-pct {
+    font-family: 'Space Mono', monospace;
+    font-size: .72rem;
+    width: 38px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  /* ── Emotion color tokens ────────────────────────────────── */
+  .c-anger   { color: var(--anger); }
+  .c-fear    { color: var(--fear);  }
+  .c-joy     { color: var(--joy);   }
+  .c-neutral { color: var(--neutral); }
+  .c-sad     { color: var(--sad);   }
+  .fill-anger   { background: var(--anger); box-shadow: 0 0 8px var(--anger)44; }
+  .fill-fear    { background: var(--fear);  box-shadow: 0 0 8px var(--fear)44;  }
+  .fill-joy     { background: var(--joy);   box-shadow: 0 0 8px var(--joy)44;   }
+  .fill-neutral { background: var(--neutral); box-shadow: 0 0 8px var(--neutral)44; }
+  .fill-sad     { background: var(--sad);   box-shadow: 0 0 8px var(--sad)44;   }
+
+  /* ── Loading ─────────────────────────────────────────────── */
+  .loading {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: .8rem;
+    margin-top: 14px;
+  }
+
+  .loading.show { display: flex; }
+
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--joy);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+
+  /* ── Error ───────────────────────────────────────────────── */
+  .error-msg {
+    display: none;
+    background: #1a0a0f;
+    border: 1px solid var(--anger);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--anger);
+    font-size: .88rem;
+    margin-top: 14px;
+  }
+
+  .error-msg.show { display: block; }
+
+  /* ── Examples ────────────────────────────────────────────── */
+  .examples {
+    margin-top: 16px;
+    animation: fadeUp .5s ease .2s both;
+  }
+
+  .examples-label {
+    font-size: .72rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chip {
+    background: #111118;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: .82rem;
+    cursor: pointer;
+    transition: border-color .2s, color .2s;
+    color: var(--muted);
+    font-family: 'Sarabun', sans-serif;
+  }
+
+  .chip:hover {
+    border-color: var(--joy);
+    color: var(--text);
+  }
+
+  /* ── Status dot ──────────────────────────────────────────── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Space Mono', monospace;
+    font-size: .72rem;
+    color: var(--muted);
+    margin-bottom: 24px;
+    animation: fadeDown .5s ease .05s both;
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+
+  .status-dot.online { background: #2ecc71; box-shadow: 0 0 6px #2ecc71; }
+
+  /* ── Animations ──────────────────────────────────────────── */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: .5; transform: scale(.8); }
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(.92); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .pop { animation: popIn .35s cubic-bezier(.34,1.56,.64,1) both; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-line">
+      <div class="logo-dot"></div>
+      <h1>Thai Emotion <span>AI</span></h1>
+      <div class="logo-dot"></div>
+    </div>
+    <p class="subtitle">WangchanBERTa · 5-class sentiment classifier</p>
+  </header>
+
+  <!-- API status -->
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">กำลังเชื่อมต่อ API...</span>
+  </div>
+
+  <!-- Input -->
+  <div class="card">
+    <p class="input-label">ใส่ข้อความภาษาไทย</p>
+    <textarea id="inputText" placeholder="พิมพ์ประโยคที่ต้องการวิเคราะห์อารมณ์..." rows="4"></textarea>
+    <div class="btn-row">
+      <button class="btn-primary" id="analyzeBtn" onclick="analyze()">วิเคราะห์อารมณ์</button>
+      <button class="btn-clear" onclick="clearAll()" title="ล้าง">✕</button>
+    </div>
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <span>กำลังวิเคราะห์...</span>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="emotion-display">
+      <div class="emotion-icon" id="emotionIcon">—</div>
+      <div>
+        <div class="emotion-name" id="emotionName">—</div>
+        <div class="confidence-badge" id="confidenceBadge">—</div>
+      </div>
+    </div>
+
+    <p class="bars-label">คะแนนทุก Emotion</p>
+    <div id="barsContainer"></div>
+  </div>
+
+  <!-- Examples -->
+  <div class="examples">
+    <p class="examples-label">ตัวอย่างประโยค</p>
+    <div class="chips" id="chips"></div>
+  </div>
+
+</div>
+
+<script>
+const API = 'http://localhost:5000';
+
+const EMOTIONS = {
+  anger:   { icon: '😠', label: 'Anger',   th: 'โกรธ'     },
+  fear:    { icon: '😨', label: 'Fear',    th: 'กลัว'     },
+  joy:     { icon: '😄', label: 'Joy',     th: 'ดีใจ'     },
+  neutral: { icon: '😐', label: 'Neutral', th: 'เป็นกลาง' },
+  sad:     { icon: '😢', label: 'Sad',     th: 'เศร้า'    },
+};
+
+const EXAMPLES = [
+  { text: 'วันนี้ฉันมีความสุขมากเลย!',           emotion: 'joy'     },
+  { text: 'โกรธมากเลย ทำไมถึงทำแบบนี้',          emotion: 'anger'   },
+  { text: 'ฉันเศร้ามาก คิดถึงเธอทุกวัน',         emotion: 'sad'     },
+  { text: 'กลัวมากเลย ไม่กล้าออกไปข้างนอก',      emotion: 'fear'    },
+  { text: 'วันนี้อากาศดีนะ',                     emotion: 'neutral' },
+  { text: 'ขอบคุณมากเลยที่ช่วยเหลือ ดีใจมาก',    emotion: 'joy'     },
+  { text: 'รู้สึกเหนื่อยและท้อแท้มากเลยวันนี้',  emotion: 'sad'     },
+];
+
+// Build example chips
+const chips = document.getElementById('chips');
+EXAMPLES.forEach(ex => {
+  const chip = document.createElement('button');
+  chip.className = 'chip';
+  chip.textContent = ex.text;
+  chip.onclick = () => {
+    document.getElementById('inputText').value = ex.text;
+    analyze();
+  };
+  chips.appendChild(chip);
+});
+
+// Check API health
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(3000) });
+    if (r.ok) {
+      const data = await r.json();
+      document.getElementById('statusDot').className  = 'status-dot online';
+      document.getElementById('statusText').textContent = `API พร้อมใช้งาน · ${data.device}`;
+    } else { setOffline(); }
+  } catch { setOffline(); }
+}
+
+function setOffline() {
+  document.getElementById('statusDot').className  = 'status-dot';
+  document.getElementById('statusText').textContent = 'ไม่พบ API — รัน python app.py ก่อน';
+}
+
+// Analyze
+async function analyze() {
+  const text = document.getElementById('inputText').value.trim();
+  if (!text) return;
+
+  const btn   = document.getElementById('analyzeBtn');
+  const load  = document.getElementById('loading');
+  const errEl = document.getElementById('errorMsg');
+  const card  = document.getElementById('resultCard');
+
+  btn.disabled = true;
+  load.classList.add('show');
+  errEl.classList.remove('show');
+  card.classList.remove('visible');
+
+  try {
+    const res = await fetch(`${API}/predict`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ text }),
+      signal:  AbortSignal.timeout(15000),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'API error');
+    }
+
+    const data = await res.json();
+    showResult(data);
+
+  } catch (e) {
+    errEl.textContent = e.message.includes('fetch')
+      ? 'เชื่อมต่อ API ไม่ได้ — ตรวจสอบว่า python app.py กำลังรันอยู่'
+      : `Error: ${e.message}`;
+    errEl.classList.add('show');
+  } finally {
+    btn.disabled = false;
+    load.classList.remove('show');
+  }
+}
+
+function showResult(data) {
+  const { emotion, confidence, scores } = data;
+  const emo = EMOTIONS[emotion] || { icon: '❓', label: emotion, th: emotion };
+
+  // Emotion display
+  const iconEl = document.getElementById('emotionIcon');
+  const nameEl = document.getElementById('emotionName');
+  const confEl = document.getElementById('confidenceBadge');
+
+  iconEl.textContent = emo.icon;
+  iconEl.className   = `emotion-icon pop c-${emotion}`;
+  nameEl.textContent = `${emo.label} · ${emo.th}`;
+  nameEl.className   = `emotion-name pop c-${emotion}`;
+  confEl.textContent = `ความมั่นใจ ${(confidence * 100).toFixed(1)}%`;
+
+  // Bars
+  const container = document.getElementById('barsContainer');
+  container.innerHTML = '';
+
+  const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  sorted.forEach(([key, val], i) => {
+    const emoInfo = EMOTIONS[key] || { label: key };
+    const pct     = (val * 100).toFixed(1);
+    const row     = document.createElement('div');
+    row.className = 'bar-row';
+    row.innerHTML = `
+      <span class="bar-tag">${emoInfo.label}</span>
+      <div class="bar-track">
+        <div class="bar-fill fill-${key}" id="bar-${key}"></div>
+      </div>
+      <span class="bar-pct">${pct}%</span>
+    `;
+    container.appendChild(row);
+
+    // Animate bar after paint
+    setTimeout(() => {
+      const fill = document.getElementById(`bar-${key}`);
+      if (fill) fill.style.width = `${pct}%`;
+    }, 50 + i * 60);
+  });
+
+  const card = document.getElementById('resultCard');
+  card.classList.add('visible');
+}
+
+function clearAll() {
+  document.getElementById('inputText').value = '';
+  document.getElementById('resultCard').classList.remove('visible');
+  document.getElementById('errorMsg').classList.remove('show');
+}
+
+// Enter key shortcut (Ctrl/Cmd + Enter)
+document.getElementById('inputText').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') analyze();
+});
+
+// Init
+checkHealth();
+setInterval(checkHealth, 10000);
+</script>
+</body>
+</html>
